@@ -1,0 +1,16 @@
+AGENTS.md
+.env
+.salt
+
+output/
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+.vscode/
+google-oauth
+logs/
+tree_dir.py
+
+# deleted file — prevent accidental re-tracking
+core/platforms/youtube-shorts/model.py

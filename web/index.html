@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agent Board — AI Shorts Automation</title>
+    <meta name="description" content="Whiteboard-style dashboard to manage Gemini & Claude AI agents that fetch viral video shorts by locality.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Tailwind CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        background: 'oklch(0.99 0 0)',
+                        foreground: 'oklch(0.12 0 0)',
+                        card: 'oklch(1 0 0)',
+                        'card-foreground': 'oklch(0.12 0 0)',
+                        popover: 'oklch(1 0 0)',
+                        'popover-foreground': 'oklch(0.12 0 0)',
+                        primary: 'oklch(0.12 0 0)',
+                        'primary-foreground': 'oklch(1 0 0)',
+                        secondary: 'oklch(0.96 0 0)',
+                        'secondary-foreground': 'oklch(0.12 0 0)',
+                        muted: 'oklch(0.96 0 0)',
+                        'muted-foreground': 'oklch(0.45 0 0)',
+                        accent: 'oklch(0.94 0 0)',
+                        'accent-foreground': 'oklch(0.12 0 0)',
+                        destructive: 'oklch(0.55 0.2 25)',
+                        'destructive-foreground': 'oklch(1 0 0)',
+                        border: 'oklch(0.12 0 0)',
+                        input: 'oklch(0.85 0 0)',
+                        ring: 'oklch(0.12 0 0)',
+                        dark: {
+                            background: 'oklch(0.129 0.042 264.695)',
+                            foreground: 'oklch(0.984 0.003 247.858)',
+                            card: 'oklch(0.208 0.042 265.755)',
+                            'card-foreground': 'oklch(0.984 0.003 247.858)',
+                            primary: 'oklch(0.929 0.013 255.508)',
+                            'primary-foreground': 'oklch(0.208 0.042 265.755)',
+                            border: 'oklch(1 0 0 / 15%)',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        heading: ['Outfit', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    boxShadow: {
+                        'wb': '4px 4px 0 0 oklch(0.12 0 0)',
+                        'wb-sm': '2px 2px 0 0 oklch(0.12 0 0)',
+                        'wb-dark': '4px 4px 0 0 oklch(0.984 0.003 247.858 / 0.2)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer base {
+            body {
+                @apply bg-background text-foreground font-sans min-h-screen transition-colors duration-300;
+                background-image: 
+                    linear-gradient(to right, oklch(0.12 0 0 / 0.03) 1px, transparent 1px),
+                    linear-gradient(to bottom, oklch(0.12 0 0 / 0.03) 1px, transparent 1px);
+                background-size: 32px 32px;
+            }
+            .dark body {
+                @apply bg-dark-background text-dark-foreground;
+                background-image: 
+                    linear-gradient(to right, oklch(1 0 0 / 0.05) 1px, transparent 1px),
+                    linear-gradient(to bottom, oklch(1 0 0 / 0.05) 1px, transparent 1px);
+            }
+        }
+        @layer components {
+            .whiteboard-card {
+                @apply bg-card dark:bg-dark-card border-2 border-foreground dark:border-dark-foreground shadow-wb dark:shadow-wb-dark p-6 transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0_0_oklch(0.12_0_0)];
+            }
+            .whiteboard-card-sm {
+                @apply bg-card dark:bg-dark-card border-2 border-foreground dark:border-dark-foreground shadow-wb-sm p-4;
+            }
+            .btn-wb {
+                @apply inline-flex items-center justify-center gap-2 px-4 py-2 font-bold border-2 border-foreground dark:border-dark-foreground transition-all active:translate-x-0.5 active:translate-y-0.5 active:shadow-none;
+            }
+            .btn-wb-primary {
+                @apply btn-wb bg-foreground text-background dark:bg-dark-primary dark:text-dark-primary-foreground hover:opacity-90;
+            }
+            .btn-wb-outline {
+                @apply btn-wb bg-transparent hover:bg-accent dark:hover:bg-white/10;
+            }
+            .hand-underline {
+                @apply relative after:absolute after:bottom-0 after:left-0 after:h-[3px] after:w-full after:bg-foreground dark:after:bg-dark-foreground pb-1;
+            }
+            .badge-wb {
+                @apply inline-flex items-center px-2 py-0.5 text-[10px] font-bold font-mono border border-foreground dark:border-dark-foreground uppercase;
+            }
+        }
+    </style>
+</head>
+<body class="dark:bg-slate-950">
+    <header class="sticky top-0 z-50 border-b-2 border-foreground dark:border-dark-foreground bg-background/80 dark:bg-dark-background/80 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 border-2 border-foreground dark:border-dark-foreground bg-foreground dark:bg-dark-primary text-background dark:text-dark-primary-foreground flex items-center justify-center">
+                    <i data-lucide="bot" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="font-heading text-xl font-bold tracking-tight">Agent Board</h1>
+                    <p class="text-[10px] text-muted-foreground uppercase tracking-widest">Viral shorts automation · by locality</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <nav class="hidden lg:flex items-center gap-4 mr-6 border-r-2 border-foreground/10 dark:border-dark-foreground/10 pr-6">
+                    <button onclick="navigateTo('dashboard')" class="text-xs font-bold uppercase tracking-widest hover:underline">Dashboard</button>
+                    <button onclick="navigateTo('accounts')" class="text-xs font-bold uppercase tracking-widest hover:underline">Accounts</button>
+                    <button onclick="navigateTo('social')" class="text-xs font-bold uppercase tracking-widest hover:underline">Social Feed</button>
+                    <button onclick="navigateTo('chat')" class="text-xs font-bold uppercase tracking-widest hover:underline">Chat</button>
+                    <button onclick="navigateTo('cron')" class="text-xs font-bold uppercase tracking-widest hover:underline">Scheduling</button>                </nav>
+                <button onclick="toggleDarkMode()" class="btn-wb-outline text-xs py-1 px-3">
+                    <i data-lucide="moon" id="theme-icon" class="w-4 h-4 mr-1"></i> Theme
+                </button>
+                <button onclick="navigateTo('settings')" class="btn-wb-outline text-xs py-1 px-3 hidden md:flex">
+                    <i data-lucide="settings" class="w-4 h-4 mr-1"></i> Settings
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-6 py-8" id="main-content">
+        <section class="mb-10">
+            <h2 class="text-4xl md:text-6xl font-heading font-bold tracking-tighter leading-none">
+                Manage your <span class="hand-underline">AI scouts</span>.
+            </h2>
+            <p class="mt-4 text-muted-foreground text-lg max-w-2xl leading-relaxed">
+                Deploy Gemini & Claude agents across regions to surface viral short-form video opportunities — automatically.
+            </p>
+        </section>
+
+        <!-- Stats Grid -->
+        <section class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-12" id="stats-container"></section>
+
+        <!-- Agents Section -->
+        <section>
+            <div class="flex items-end justify-between mb-6">
+                <h3 class="text-2xl font-heading font-bold">Live Agents</h3>
+                <span class="text-xs text-muted-foreground font-mono italic">— scribbled live</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="agents-grid">
+                <!-- Add New Agent Placeholder -->
+                <button class="min-h-[280px] border-2 border-dashed border-foreground/40 dark:border-dark-foreground/40 hover:border-foreground dark:hover:border-dark-foreground hover:bg-accent/50 transition-all flex flex-col items-center justify-center gap-3 group order-last">
+                    <div class="w-12 h-12 border-2 border-foreground dark:border-dark-foreground flex items-center justify-center group-hover:bg-foreground dark:group-hover:bg-dark-primary group-hover:text-background dark:group-hover:text-dark-primary-foreground transition-colors">
+                        <i data-lucide="plus" class="w-6 h-6"></i>
+                    </div>
+                    <span class="font-bold">Deploy new agent</span>
+                    <span class="text-xs text-muted-foreground">Pick model · region · niche</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Pipeline Section -->
+        <section class="mt-16">
+            <h3 class="text-2xl font-heading font-bold mb-6">Automation Pipeline</h3>
+            <div class="whiteboard-card">
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                    <div class="relative p-4 border-2 border-foreground dark:border-dark-foreground">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="w-8 h-8 border-2 border-foreground dark:border-dark-foreground flex items-center justify-center"><i data-lucide="map-pin" class="w-4 h-4"></i></div>
+                            <span class="font-mono text-[10px] text-muted-foreground">STEP 01</span>
+                        </div>
+                        <div class="font-bold uppercase text-sm mb-1">Locate</div>
+                        <p class="text-xs text-muted-foreground">Target accounts by region and platform signals.</p>
+                        <div class="hidden md:block absolute -right-5 top-1/2 -translate-y-1/2 z-10 font-bold">→</div>
+                    </div>
+                    <div class="relative p-4 border-2 border-foreground dark:border-dark-foreground">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="w-8 h-8 border-2 border-foreground dark:border-dark-foreground flex items-center justify-center"><i data-lucide="sparkles" class="w-4 h-4"></i></div>
+                            <span class="font-mono text-[10px] text-muted-foreground">STEP 02</span>
+                        </div>
+                        <div class="font-bold uppercase text-sm mb-1">Scout</div>
+                        <p class="text-xs text-muted-foreground">AI agents scan trending feeds for viral patterns.</p>
+                        <div class="hidden md:block absolute -right-5 top-1/2 -translate-y-1/2 z-10 font-bold">→</div>
+                    </div>
+                    <div class="relative p-4 border-2 border-foreground dark:border-dark-foreground">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="w-8 h-8 border-2 border-foreground dark:border-dark-foreground flex items-center justify-center"><i data-lucide="trending-up" class="w-4 h-4"></i></div>
+                            <span class="font-mono text-[10px] text-muted-foreground">STEP 03</span>
+                        </div>
+                        <div class="font-bold uppercase text-sm mb-1">Score</div>
+                        <p class="text-xs text-muted-foreground">Viral signal ranking based on engagement delta.</p>
+                        <div class="hidden md:block absolute -right-5 top-1/2 -translate-y-1/2 z-10 font-bold">→</div>
+                    </div>
+                    <div class="relative p-4 border-2 border-foreground dark:border-dark-foreground">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="w-8 h-8 border-2 border-foreground dark:border-dark-foreground flex items-center justify-center"><i data-lucide="video" class="w-4 h-4"></i></div>
+                            <span class="font-mono text-[10px] text-muted-foreground">STEP 04</span>
+                        </div>
+                        <div class="font-bold uppercase text-sm mb-1">Fetch</div>
+                        <p class="text-xs text-muted-foreground">Download assets and queue for distribution.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="border-t-2 border-foreground dark:border-dark-foreground mt-20 bg-muted/30">
+        <div class="max-w-7xl mx-auto px-6 py-6 text-[10px] text-muted-foreground flex justify-between font-mono uppercase tracking-widest">
+            <span>Agent Board · Whiteboard Edition</span>
+            <span>Build v0.1.4 — stable</span>
+        </div>
+    </footer>
+
+    <script src="pages/accounts_center.js"></script>
+    <script src="pages/social_media_center.js"></script>
+    <!-- Chat components — order matters -->
+    <script src="pages/components/chat.state.js"></script>
+    <script src="pages/components/chat.helpers.js"></script>
+    <script src="pages/components/chat.api.js"></script>
+    <script src="pages/components/chat.messages.js"></script>
+    <script src="pages/components/chat.workflow.js"></script>
+    <script src="pages/chat_with_agents.js"></script>
+    <script src="pages/cron_job_settings.js"></script>
+    <script>
+        const initialAgents = [
+            { id: "a1", name: "Tokyo Trends", model: "Gemini", region: "Japan", flag: "🇯🇵", niche: "Anime / Street", status: "running", fetched: 248, viralScore: 92, lastRun: "2m ago" },
+            { id: "a2", name: "LA Hype", model: "Claude", region: "USA · West", flag: "🇺🇸", niche: "Lifestyle", status: "running", fetched: 412, viralScore: 88, lastRun: "5m ago" },
+            { id: "a3", name: "São Paulo Beats", model: "Gemini", region: "Brazil", flag: "🇧🇷", niche: "Music / Dance", status: "paused", fetched: 156, viralScore: 76, lastRun: "1h ago" },
+            { id: "a4", name: "Berlin Underground", model: "Claude", region: "Germany", flag: "🇩🇪", niche: "Tech / Art", status: "running", fetched: 189, viralScore: 81, lastRun: "12m ago" },
+            { id: "a5", name: "Mumbai Reels", model: "Gemini", region: "India", flag: "🇮🇳", niche: "Bollywood", status: "running", fetched: 533, viralScore: 95, lastRun: "1m ago" },
+            { id: "a6", name: "Seoul K-Wave", model: "Claude", region: "South Korea", flag: "🇰🇷", niche: "K-Pop / Beauty", status: "paused", fetched: 297, viralScore: 84, lastRun: "3h ago" },
+        ];
+
+        let agents = [...initialAgents];
+
+        const originalDashboardHTML = `
+            <section class="mb-10">
+                <h2 class="text-4xl md:text-6xl font-heading font-bold tracking-tighter leading-none">
+                    Manage your <span class="hand-underline">AI scouts</span>.
+                </h2>
+                <p class="mt-4 text-muted-foreground text-lg max-w-2xl leading-relaxed">
+                    Deploy Gemini & Claude agents across regions to surface viral short-form video opportunities — automatically.
+                </p>
+            </section>
+
+            <!-- Stats Grid -->
+            <section class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-12" id="stats-container"></section>
+
+            <!-- Agents Section -->
+            <section>
+                <div class="flex items-end justify-between mb-6">
+                    <h3 class="text-2xl font-heading font-bold">Live Agents</h3>
+                    <span class="text-xs text-muted-foreground font-mono italic">— scribbled live</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="agents-grid">
+                    <!-- Add New Agent Placeholder -->
+                    <button class="min-h-[280px] border-2 border-dashed border-foreground/40 dark:border-dark-foreground/40 hover:border-foreground dark:hover:border-dark-foreground hover:bg-accent/50 transition-all flex flex-col items-center justify-center gap-3 group order-last">
+                        <div class="w-12 h-12 border-2 border-foreground dark:border-dark-foreground flex items-center justify-center group-hover:bg-foreground dark:group-hover:bg-dark-primary group-hover:text-background dark:group-hover:text-dark-primary-foreground transition-colors">
+                            <i data-lucide="plus" class="w-6 h-6"></i>
+                        </div>
+                        <span class="font-bold">Deploy new agent</span>
+                        <span class="text-xs text-muted-foreground">Pick model · region · niche</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- Pipeline Section -->
+            <section class="mt-16">
+                <h3 class="text-2xl font-heading font-bold mb-6">Automation Pipeline</h3>
+                <div class="whiteboard-card">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                        <div class="relative p-4 border-2 border-foreground dark:border-dark-foreground">
+                            <div class="flex items-center justify-between mb-3">
+                                <div class="w-8 h-8 border-2 border-foreground dark:border-dark-foreground flex items-center justify-center"><i data-lucide="map-pin" class="w-4 h-4"></i></div>
+                                <span class="font-mono text-[10px] text-muted-foreground">STEP 01</span>
+                            </div>
+                            <div class="font-bold uppercase text-sm mb-1">Locate</div>
+                            <p class="text-xs text-muted-foreground">Target accounts by region and platform signals.</p>
+                            <div class="hidden md:block absolute -right-5 top-1/2 -translate-y-1/2 z-10 font-bold">→</div>
+                        </div>
+                        <div class="relative p-4 border-2 border-foreground dark:border-dark-foreground">
+                            <div class="flex items-center justify-between mb-3">
+                                <div class="w-8 h-8 border-2 border-foreground dark:border-dark-foreground flex items-center justify-center"><i data-lucide="sparkles" class="w-4 h-4"></i></div>
+                                <span class="font-mono text-[10px] text-muted-foreground">STEP 02</span>
+                            </div>
+                            <div class="font-bold uppercase text-sm mb-1">Scout</div>
+                            <p class="text-xs text-muted-foreground">AI agents scan trending feeds for viral patterns.</p>
+                            <div class="hidden md:block absolute -right-5 top-1/2 -translate-y-1/2 z-10 font-bold">→</div>
+                        </div>
+                        <div class="relative p-4 border-2 border-foreground dark:border-dark-foreground">
+                            <div class="flex items-center justify-between mb-3">
+                                <div class="w-8 h-8 border-2 border-foreground dark:border-dark-foreground flex items-center justify-center"><i data-lucide="trending-up" class="w-4 h-4"></i></div>
+                                <span class="font-mono text-[10px] text-muted-foreground">STEP 03</span>
+                            </div>
+                            <div class="font-bold uppercase text-sm mb-1">Score</div>
+                            <p class="text-xs text-muted-foreground">Viral signal ranking based on engagement delta.</p>
+                            <div class="hidden md:block absolute -right-5 top-1/2 -translate-y-1/2 z-10 font-bold">→</div>
+                        </div>
+                        <div class="relative p-4 border-2 border-foreground dark:border-dark-foreground">
+                            <div class="flex items-center justify-between mb-3">
+                                <div class="w-8 h-8 border-2 border-foreground dark:border-dark-foreground flex items-center justify-center"><i data-lucide="video" class="w-4 h-4"></i></div>
+                                <span class="font-mono text-[10px] text-muted-foreground">STEP 04</span>
+                            </div>
+                            <div class="font-bold uppercase text-sm mb-1">Fetch</div>
+                            <p class="text-xs text-muted-foreground">Download assets and queue for distribution.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        `;
+
+        function renderStats() {
+            const container = document.getElementById('stats-container');
+            if (!container) return;
+            const running = agents.filter(a => a.status === "running").length;
+            const totalFetched = agents.reduce((s, a) => s + a.fetched, 0);
+            const avgScore = Math.round(agents.reduce((s, a) => s + a.viralScore, 0) / agents.length);
+            const regions = new Set(agents.map(a => a.region)).size;
+
+            const stats = [
+                { icon: 'activity', label: 'Active scouts', value: `${running}/${agents.length}` },
+                { icon: 'video', label: 'Total fetched', value: totalFetched.toLocaleString() },
+                { icon: 'trending-up', label: 'Avg viral score', value: avgScore },
+                { icon: 'globe', label: 'Global regions', value: regions }
+            ];
+
+            container.innerHTML = stats.map(stat => `
+                <div class="whiteboard-card-sm flex flex-col justify-between">
+                    <div class="flex items-center gap-2 text-muted-foreground text-[10px] uppercase font-bold tracking-wider mb-2">
+                        <i data-lucide="${stat.icon}" class="w-3 h-3"></i>
+                        <span>${stat.label}</span>
+                    </div>
+                    <div class="text-3xl font-heading font-bold tracking-tight">${stat.value}</div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function toggleAgent(id) {
+            agents = agents.map(a => a.id === id ? { ...a, status: a.status === "running" ? "paused" : "running" } : a);
+            renderAgents();
+            renderStats();
+        }
+
+        function renderAgents() {
+            const grid = document.getElementById('agents-grid');
+            if (!grid) return;
+            const addButton = grid.querySelector('button.order-last');
+            
+            grid.querySelectorAll('.whiteboard-card').forEach(c => c.remove());
+
+            agents.forEach(agent => {
+                const isRunning = agent.status === "running";
+                const card = document.createElement('div');
+                card.className = 'whiteboard-card flex flex-col group';
+                card.innerHTML = `
+                    <div class="flex items-start justify-between mb-4">
+                        <div class="flex items-center gap-4">
+                            <div class="text-3xl drop-shadow-sm">${agent.flag}</div>
+                            <div>
+                                <div class="font-bold text-lg leading-tight">${agent.name}</div>
+                                <div class="text-xs text-muted-foreground flex items-center gap-1">
+                                    <i data-lucide="map-pin" class="w-3 h-3"></i>${agent.region}
+                                </div>
+                            </div>
+                        </div>
+                        <button class="p-1 hover:bg-accent transition-colors"><i data-lucide="more-horizontal" class="w-4 h-4"></i></button>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2 mb-6">
+                        <div class="badge-wb bg-muted/50">${agent.model}</div>
+                        <div class="badge-wb bg-muted/50">${agent.niche}</div>
+                        <div class="badge-wb ${isRunning ? 'bg-foreground text-background dark:bg-dark-primary dark:text-dark-primary-foreground' : ''}">
+                            <span class="w-1.5 h-1.5 rounded-full mr-1.5 ${isRunning ? 'bg-background dark:bg-dark-primary-foreground animate-pulse' : 'bg-foreground dark:bg-dark-foreground'}"></span>
+                            ${isRunning ? 'RUNNING' : 'PAUSED'}
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 mb-4 mt-auto">
+                        <div class="border border-foreground/20 dark:border-dark-foreground/20 p-3 bg-muted/5">
+                            <div class="text-[9px] uppercase text-muted-foreground font-black tracking-tighter mb-1">Fetched</div>
+                            <div class="text-xl font-bold">${agent.fetched}</div>
+                        </div>
+                        <div class="border border-foreground/20 dark:border-dark-foreground/20 p-3 bg-muted/5">
+                            <div class="text-[9px] uppercase text-muted-foreground font-black tracking-tighter mb-1">Viral score</div>
+                            <div class="text-xl font-bold flex items-baseline gap-1">
+                                ${agent.viralScore}<span class="text-xs text-muted-foreground font-normal">/100</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="h-2 w-full border border-foreground/20 dark:border-dark-foreground/20 mb-6 overflow-hidden">
+                        <div class="h-full bg-foreground dark:bg-dark-primary transition-all duration-1000" style="width: ${agent.viralScore}%"></div>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-4 border-t border-foreground/10 dark:border-dark-foreground/10">
+                        <div class="text-[10px] text-muted-foreground font-mono flex items-center gap-1">
+                            <i data-lucide="clock" class="w-3 h-3"></i> LAST: ${agent.lastRun.toUpperCase()}
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-[10px] font-mono font-bold">${isRunning ? "ACTIVE" : "IDLE"}</span>
+                            <button onclick="toggleAgent('${agent.id}')" class="relative w-10 h-5 border-2 border-foreground dark:border-dark-foreground transition-colors ${isRunning ? 'bg-foreground dark:bg-dark-primary' : 'bg-transparent'}">
+                                <div class="absolute top-0.5 left-0.5 w-3 h-3 border border-foreground dark:border-dark-foreground bg-background dark:bg-dark-background transition-transform ${isRunning ? 'translate-x-5' : ''}"></div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button onclick="toggleAgent('${agent.id}')" class="mt-4 w-full ${isRunning ? 'btn-wb-outline' : 'btn-wb-primary'} text-xs">
+                        <i data-lucide="${isRunning ? 'pause' : 'play'}" class="w-3 h-3 mr-2"></i>
+                        ${isRunning ? 'Pause agent scout' : 'Resume agent scout'}
+                    </button>
+                `;
+                grid.insertBefore(card, addButton);
+            });
+            lucide.createIcons();
+        }
+
+        function toggleDarkMode() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            const icon = document.getElementById('theme-icon');
+            icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+            lucide.createIcons();
+        }
+
+        function navigateTo(page) {
+            const container = document.getElementById('main-content');
+            const footer = document.querySelector('footer');
+            window.scrollTo(0, 0);
+            
+            // Reset main container styles
+            container.className = "max-w-7xl mx-auto px-6 py-8";
+            if (footer) footer.style.display = 'block';
+
+            switch(page) {
+                case 'dashboard':
+                    container.innerHTML = originalDashboardHTML;
+                    renderStats();
+                    renderAgents();
+                    break;
+                case 'accounts':
+                    renderAccountsCenter();
+                    break;
+                case 'social':
+                    renderSocialMediaCenter();
+                    break;
+                case 'chat':
+                    // Full page layout for chat
+                    container.className = "w-full h-[calc(100vh-76px)] overflow-hidden";
+                    if (footer) footer.style.display = 'none';
+                    renderChatWithAgents();
+                    break;
+                case 'cron':
+                    renderCronJobSettings();
+                    break;
+                case 'settings':
+                    renderSettings();
+                    break;
+            }
+            lucide.createIcons();
+        }
+
+        // Init
+        navigateTo('dashboard');
+    </script>
+</body>
+</html>

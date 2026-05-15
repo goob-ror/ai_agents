@@ -1,0 +1,15 @@
+mysql-connector-python
+fastapi
+dotenv
+cryptography
+playwright-stealth
+uvicorn
+pydantic
+httpx
+
+# YouTube Shorts local pipeline
+yt-dlp
+faster-whisper
+opencv-python
+# Trend discovery
+pytrends
